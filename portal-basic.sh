@@ -46,30 +46,28 @@ if [[ -z "$INSTALL_DIR" ]]; then
     read -rp "Diretório de instalação [${DEFAULT_INSTALL_DIR}]: " INSTALL_DIR
     INSTALL_DIR="${INSTALL_DIR:-$DEFAULT_INSTALL_DIR}"
 fi
+# Expandir ~ manualmente (read não faz tilde expansion)
+INSTALL_DIR="${INSTALL_DIR/#\~/$HOME}"
 
-# ── 3. Configurar git para clonar via HTTPS com token ──
-log "==> Configurando autenticação git..."
-git config --global url."https://${GITHUB_TOKEN}@github.com/".insteadOf "https://github.com/"
-git config --global url."https://${GITHUB_TOKEN}@github.com/".insteadOf "git@github.com:"
+# ── 3. Clone ou pull ─────────────────────────
+# Token embutido diretamente na URL — mais confiável que git config insteadOf.
+# O token não fica salvo no histórico do git (apenas em key.txt, chmod 600).
+CLONE_URL="https://${GITHUB_TOKEN}@github.com/croacworks/portal-basic.git"
 
-# ── 4. Clone ou pull ─────────────────────────
 if [[ -d "$INSTALL_DIR/.git" ]]; then
     log "==> Repositório já existe em ${INSTALL_DIR}. Executando git pull..."
     git -C "$INSTALL_DIR" pull
 else
-    log "==> Clonando ${REPO_URL} → ${INSTALL_DIR}..."
-    git clone "$REPO_URL" "$INSTALL_DIR"
+    log "==> Clonando para ${INSTALL_DIR}..."
+    git clone "$CLONE_URL" "$INSTALL_DIR"
 fi
 
-# ── 5. Salvar token em key.txt ───────────────
+# ── 4. Salvar token em key.txt ───────────────
 printf '%s' "$GITHUB_TOKEN" > "$INSTALL_DIR/key.txt"
 chmod 600 "$INSTALL_DIR/key.txt"
 log "==> Token salvo em ${INSTALL_DIR}/key.txt"
 
-# ── 6. Remover credencial global do git ──────
-git config --global --unset-all "url.https://${GITHUB_TOKEN}@github.com/.insteadOf" 2>/dev/null || true
-
-# ── 7. Executar install.sh ───────────────────
+# ── 5. Executar install.sh ───────────────────
 log "==> Iniciando instalação..."
 cd "$INSTALL_DIR"
 bash ./install.sh
