@@ -5,16 +5,15 @@
 #   bash <(curl -sL https://raw.githubusercontent.com/croacworks/install/main/portal-basic.sh)
 #
 # O que este script faz:
-#   1. Pede o GitHub Token (PAT) — nunca é salvo na URL nem exibido na tela
-#   2. Configura git globalmente para clonar via HTTPS com o token
-#   3. Clona croacworks/portal-basic (repositório privado)
-#   4. Salva o token em key.txt (chmod 600) para uso pelo Composer
-#   5. Remove a credencial global do git (key.txt assume o papel)
-#   6. Executa install.sh dentro do repositório clonado
+#   1. Pede dois GitHub Tokens (PATs) — nunca exibidos na tela
+#        TOKEN_REPO     → clonar croacworks/portal-basic
+#        TOKEN_COMPOSER → instalar croacworks/yii2-basics via Composer
+#   2. Clona croacworks/portal-basic usando TOKEN_REPO
+#   3. Salva TOKEN_COMPOSER em key.txt (chmod 600)
+#   4. Executa install.sh dentro do repositório clonado
 
 set -euo pipefail
 
-REPO_URL="https://github.com/croacworks/portal-basic.git"
 DEFAULT_INSTALL_DIR="/opt/portal-basic"
 
 log() {
@@ -27,32 +26,43 @@ echo "  Portal Basic - Bootstrap               "
 echo "========================================="
 echo ""
 
-# ── 1. GitHub Token ──────────────────────────
-GITHUB_TOKEN="${GITHUB_TOKEN:-}"
-
-if [[ -z "$GITHUB_TOKEN" ]]; then
-    read -rsp "GitHub Token (ghp_...): " GITHUB_TOKEN
+# ── 1. Token para clonar o repositório ───────
+TOKEN_REPO="${TOKEN_REPO:-}"
+if [[ -z "$TOKEN_REPO" ]]; then
+    echo "Token 1 — acesso de leitura a: croacworks/portal-basic"
+    read -rsp "  GitHub Token (ghp_...): " TOKEN_REPO
     echo ""
 fi
-
-if [[ -z "$GITHUB_TOKEN" ]]; then
-    echo "ERROR: Token não fornecido. Abortando." >&2
+if [[ -z "$TOKEN_REPO" ]]; then
+    echo "ERROR: Token do repositório não fornecido. Abortando." >&2
     exit 1
 fi
 
-# ── 2. Diretório de instalação ───────────────
+# ── 2. Token para o Composer (yii2-basics) ───
+TOKEN_COMPOSER="${TOKEN_COMPOSER:-}"
+if [[ -z "$TOKEN_COMPOSER" ]]; then
+    echo ""
+    echo "Token 2 — acesso de leitura a: croacworks/yii2-basics (dependência Composer)"
+    read -rsp "  GitHub Token (ghp_...): " TOKEN_COMPOSER
+    echo ""
+fi
+if [[ -z "$TOKEN_COMPOSER" ]]; then
+    echo "ERROR: Token do Composer não fornecido. Abortando." >&2
+    exit 1
+fi
+
+# ── 3. Diretório de instalação ───────────────
 INSTALL_DIR="${INSTALL_DIR:-}"
 if [[ -z "$INSTALL_DIR" ]]; then
+    echo ""
     read -rp "Diretório de instalação [${DEFAULT_INSTALL_DIR}]: " INSTALL_DIR
     INSTALL_DIR="${INSTALL_DIR:-$DEFAULT_INSTALL_DIR}"
 fi
 # Expandir ~ manualmente (read não faz tilde expansion)
 INSTALL_DIR="${INSTALL_DIR/#\~/$HOME}"
 
-# ── 3. Clone ou pull ─────────────────────────
-# Token embutido diretamente na URL — mais confiável que git config insteadOf.
-# O token não fica salvo no histórico do git (apenas em key.txt, chmod 600).
-CLONE_URL="https://${GITHUB_TOKEN}@github.com/croacworks/portal-basic.git"
+# ── 4. Clone ou pull ─────────────────────────
+CLONE_URL="https://${TOKEN_REPO}@github.com/croacworks/portal-basic.git"
 
 if [[ -d "$INSTALL_DIR/.git" ]]; then
     log "==> Repositório já existe em ${INSTALL_DIR}. Executando git pull..."
@@ -62,12 +72,12 @@ else
     git clone "$CLONE_URL" "$INSTALL_DIR"
 fi
 
-# ── 4. Salvar token em key.txt ───────────────
-printf '%s' "$GITHUB_TOKEN" > "$INSTALL_DIR/key.txt"
+# ── 5. Salvar token do Composer em key.txt ───
+printf '%s' "$TOKEN_COMPOSER" > "$INSTALL_DIR/key.txt"
 chmod 600 "$INSTALL_DIR/key.txt"
-log "==> Token salvo em ${INSTALL_DIR}/key.txt"
+log "==> Token do Composer salvo em ${INSTALL_DIR}/key.txt"
 
-# ── 5. Executar install.sh ───────────────────
+# ── 6. Executar install.sh ───────────────────
 log "==> Iniciando instalação..."
 cd "$INSTALL_DIR"
 bash ./install.sh
